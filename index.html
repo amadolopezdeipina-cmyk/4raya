@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="eu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4 Lerroan</title>
+  <style>
+    body{
+      font-family: Arial, sans-serif;
+      background:#f3f6fb;
+      margin:0;
+      padding:24px;
+      text-align:center;
+      color:#1f2937;
+    }
+    h1{margin:0 0 8px;}
+    p{margin:6px 0;}
+    #status{
+      font-size:1.1rem;
+      font-weight:700;
+      margin:16px 0;
+      color:#0f172a;
+    }
+    #board{
+      display:grid;
+      grid-template-columns: repeat(7, 78px);
+      gap:8px;
+      background:#1d4ed8;
+      padding:14px;
+      border-radius:18px;
+      width:max-content;
+      margin:20px auto;
+      box-shadow:0 12px 30px rgba(0,0,0,.15);
+    }
+    .cell{
+      width:78px;
+      height:78px;
+      border-radius:50%;
+      background:#d1d5db;
+      cursor:pointer;
+      box-shadow: inset 0 0 10px rgba(0,0,0,.18);
+      transition: transform .15s ease, box-shadow .2s ease, border .2s ease;
+      border:4px solid transparent;
+    }
+    .cell:hover{ transform: scale(1.03); }
+    .red{ background:#ef4444; }
+    .yellow{ background:#facc15; }
+    .win{
+      border-color:#22c55e;
+      box-shadow:0 0 18px 5px rgba(34,197,94,.9), inset 0 0 10px rgba(0,0,0,.15);
+    }
+    button{
+      margin-top:10px;
+      padding:10px 18px;
+      font-size:1rem;
+      border:none;
+      border-radius:10px;
+      background:#111827;
+      color:white;
+      cursor:pointer;
+    }
+    button:hover{opacity:.92;}
+    .legend{
+      display:flex;
+      justify-content:center;
+      gap:18px;
+      margin-top:10px;
+      flex-wrap:wrap;
+    }
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+    }
+    .dot{
+      width:18px;
+      height:18px;
+      border-radius:50%;
+      display:inline-block;
+    }
+    .dot.red{ background:#ef4444; }
+    .dot.yellow{ background:#facc15; border:1px solid #caa400; }
+    @media (max-width:700px){
+      #board{
+        grid-template-columns: repeat(7, 42px);
+        gap:5px;
+        padding:8px;
+      }
+      .cell{
+        width:42px;
+        height:42px;
+        border-width:3px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>4 Lerroan</h1>
+  <p>Jokalaria: fitxa gorriak · Makina: fitxa horiak</p>
+  <div class="legend">
+    <span class="chip"><span class="dot red"></span> Jokalaria</span>
+    <span class="chip"><span class="dot yellow"></span> Makina</span>
+  </div>
+  <div id="status">Zure txanda (gorria)</div>
+  <div id="board"></div>
+  <button id="resetBtn">Berrabiarazi</button>
+
+  <script>
+    const ROWS = 6;
+    const COLS = 7;
+
+    let board = [];
+    let gameOver = false;
+    let playerTurn = true;
+
+    const boardEl = document.getElementById("board");
+    const statusEl = document.getElementById("status");
+    const resetBtn = document.getElementById("resetBtn");
+
+    function createEmptyBoard() {
+      return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    }
+
+    function createBoardUI() {
+      boardEl.innerHTML = "";
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          cell.dataset.row = r;
+          cell.dataset.col = c;
+          cell.addEventListener("click", () => playerMove(c));
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+
+    function initGame() {
+      board = createEmptyBoard();
+      gameOver = false;
+      playerTurn = true;
+      statusEl.textContent = "Zure txanda (gorria)";
+      createBoardUI();
+      updateBoardUI();
+    }
+
+    function getAvailableRow(col) {
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (board[r][col] === null) return r;
+      }
+      return -1;
+    }
+
+    function updateBoardUI() {
+      const cells = document.querySelectorAll(".cell");
+      cells.forEach(cell => {
+        const r = Number(cell.dataset.row);
+        const c = Number(cell.dataset.col);
+        cell.classList.remove("red", "yellow", "win");
+        if (board[r][c]) cell.classList.add(board[r][c]);
+      });
+    }
+
+    function playerMove(col) {
+      if (gameOver || !playerTurn) return;
+
+      const row = getAvailableRow(col);
+      if (row === -1) return;
+
+      board[row][col] = "red";
+      updateBoardUI();
+
+      const winningCells = checkWin(row, col, "red");
+      if (winningCells) {
+        highlightWin(winningCells);
+        statusEl.textContent = "Irabazi duzu!";
+        gameOver = true;
+        return;
+      }
+
+      if (isBoardFull()) {
+        statusEl.textContent = "Berdinketa";
+        gameOver = true;
+        return;
+      }
+
+      playerTurn = false;
+      statusEl.textContent = "Makinaren txanda (horia)";
+      setTimeout(machineMove, 450);
+    }
+
+    function machineMove() {
+      if (gameOver) return;
+
+      const col = getBestMove();
+      if (col === -1) {
+        statusEl.textContent = "Berdinketa";
+        gameOver = true;
+        return;
+      }
+
+      const row = getAvailableRow(col);
+      board[row][col] = "yellow";
+      updateBoardUI();
+
+      const winningCells = checkWin(row, col, "yellow");
+      if (winningCells) {
+        highlightWin(winningCells);
+        statusEl.textContent = "Makinak irabazi du";
+        gameOver = true;
+        return;
+      }
+
+      if (isBoardFull()) {
+        statusEl.textContent = "Berdinketa";
+        gameOver = true;
+        return;
+      }
+
+      playerTurn = true;
+      statusEl.textContent = "Zure txanda (gorria)";
+    }
+
+    function getValidColumns(tempBoard = board) {
+      const cols = [];
+      for (let c = 0; c < COLS; c++) {
+        if (getAvailableRowOnBoard(tempBoard, c) !== -1) cols.push(c);
+      }
+      return cols;
+    }
+
+    function getAvailableRowOnBoard(tempBoard, col) {
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (tempBoard[r][col] === null) return r;
+      }
+      return -1;
+    }
+
+    function cloneBoard(tempBoard) {
+      return tempBoard.map(row => [...row]);
+    }
+
+    function isWinningMove(tempBoard, col, color) {
+      const row = getAvailableRowOnBoard(tempBoard, col);
+      if (row === -1) return false;
+      const copy = cloneBoard(tempBoard);
+      copy[row][col] = color;
+      return checkWinOnBoard(copy, row, col, color);
+    }
+
+    function checkWinOnBoard(tempBoard, row, col, color) {
+      const directions = [[1,0],[0,1],[1,1],[1,-1]];
+      for (const [dr, dc] of directions) {
+        let count = 1;
+        count += countDirection(tempBoard, row, col, dr, dc, color);
+        count += countDirection(tempBoard, row, col, -dr, -dc, color);
+        if (count >= 4) return true;
+      }
+      return false;
+    }
+
+    function countDirection(tempBoard, row, col, dr, dc, color) {
+      let count = 0;
+      let r = row + dr;
+      let c = col + dc;
+      while (r >= 0 && r < ROWS && c >= 0 && c < COLS && tempBoard[r][c] === color) {
+        count++;
+        r += dr;
+        c += dc;
+      }
+      return count;
+    }
+
+    function evaluateWindow(window) {
+      const yellowCount = window.filter(x => x === "yellow").length;
+      const redCount = window.filter(x => x === "red").length;
+      const emptyCount = window.filter(x => x === null).length;
+      let score = 0;
+
+      if (yellowCount === 4) score += 100000;
+      else if (yellowCount === 3 && emptyCount === 1) score += 120;
+      else if (yellowCount === 2 && emptyCount === 2) score += 12;
+
+      if (redCount === 4) score -= 100000;
+      else if (redCount === 3 && emptyCount === 1) score -= 140;
+      else if (redCount === 2 && emptyCount === 2) score -= 10;
+
+      return score;
+    }
+
+    function scoreBoard(tempBoard) {
+      let score = 0;
+      const centerCol = Math.floor(COLS / 2);
+      let centerCount = 0;
+      for (let r = 0; r < ROWS; r++) {
+        if (tempBoard[r][centerCol] === "yellow") centerCount++;
+      }
+      score += centerCount * 15;
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS - 3; c++) {
+          score += evaluateWindow([tempBoard[r][c], tempBoard[r][c+1], tempBoard[r][c+2], tempBoard[r][c+3]]);
+        }
+      }
+
+      for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < ROWS - 3; r++) {
+          score += evaluateWindow([tempBoard[r][c], tempBoard[r+1][c], tempBoard[r+2][c], tempBoard[r+3][c]]);
+        }
+      }
+
+      for (let r = 0; r < ROWS - 3; r++) {
+        for (let c = 0; c < COLS - 3; c++) {
+          score += evaluateWindow([tempBoard[r][c], tempBoard[r+1][c+1], tempBoard[r+2][c+2], tempBoard[r+3][c+3]]);
+        }
+      }
+
+      for (let r = 0; r < ROWS - 3; r++) {
+        for (let c = 3; c < COLS; c++) {
+          score += evaluateWindow([tempBoard[r][c], tempBoard[r+1][c-1], tempBoard[r+2][c-2], tempBoard[r+3][c-3]]);
+        }
+      }
+
+      return score;
+    }
+
+    function givesImmediateWinToPlayer(tempBoard) {
+      const validCols = getValidColumns(tempBoard);
+      for (const c of validCols) {
+        if (isWinningMove(tempBoard, c, "red")) return true;
+      }
+      return false;
+    }
+
+    function getBestMove() {
+      const validCols = getValidColumns();
+      if (validCols.length === 0) return -1;
+
+      for (const c of validCols) {
+        if (isWinningMove(board, c, "yellow")) return c;
+      }
+
+      for (const c of validCols) {
+        if (isWinningMove(board, c, "red")) return c;
+      }
+
+      let bestScore = -Infinity;
+      let bestCols = [];
+
+      for (const c of validCols) {
+        const row = getAvailableRowOnBoard(board, c);
+        const copy = cloneBoard(board);
+        copy[row][c] = "yellow";
+
+        let score = scoreBoard(copy);
+        if (givesImmediateWinToPlayer(copy)) score -= 5000;
+        score -= Math.abs(3 - c) * 2;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestCols = [c];
+        } else if (score === bestScore) {
+          bestCols.push(c);
+        }
+      }
+
+      const preference = [3, 2, 4, 1, 5, 0, 6];
+      for (const col of preference) {
+        if (bestCols.includes(col)) return col;
+      }
+      return bestCols[0];
+    }
+
+    function isBoardFull() {
+      return board[0].every(cell => cell !== null);
+    }
+
+    function checkWin(row, col, color) {
+      const directions = [
+        [1, 0],   // bertikala
+        [0, 1],   // horizontala
+        [1, 1],   // diagonala
+        [1, -1]   // beste diagonala
+      ];
+
+      for (const [dr, dc] of directions) {
+        let cells = [[row, col]];
+        cells = cells.concat(getCellsInDirection(row, col, dr, dc, color));
+        cells = cells.concat(getCellsInDirection(row, col, -dr, -dc, color));
+
+        if (cells.length >= 4) {
+          return cells.slice(0, 4);
+        }
+      }
+      return null;
+    }
+
+    function getCellsInDirection(row, col, dr, dc, color) {
+      const cells = [];
+      let r = row + dr;
+      let c = col + dc;
+
+      while (
+        r >= 0 && r < ROWS &&
+        c >= 0 && c < COLS &&
+        board[r][c] === color
+      ) {
+        cells.push([r, c]);
+        r += dr;
+        c += dc;
+      }
+
+      return cells;
+    }
+
+    function highlightWin(cells) {
+      const allCells = document.querySelectorAll(".cell");
+      cells.forEach(([r, c]) => {
+        allCells.forEach(cell => {
+          if (Number(cell.dataset.row) === r && Number(cell.dataset.col) === c) {
+            cell.classList.add("win");
+          }
+        });
+      });
+    }
+
+    resetBtn.addEventListener("click", initGame);
+
+    initGame();
+  </script>
+</body>
+</html>
